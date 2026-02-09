@@ -4,6 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let engine = EngineController()
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
+    private let workspaceNotificationCenter = NSWorkspace.shared.notificationCenter
 
     private let previewView = ColorPreviewView(frame: .zero)
     private var previewItem: NSMenuItem!
@@ -35,6 +36,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusItem()
         setupMenu()
         wireEngine()
+        wireSystemLifecycle()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        engine.stop()
     }
 
     private func setupStatusItem() {
@@ -159,6 +165,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         engine.onWarning = { [weak self] message in
             self?.showWarning(message)
+        }
+    }
+
+    private func wireSystemLifecycle() {
+        workspaceNotificationCenter.addObserver(self,
+                                                selector: #selector(handleSessionDidResignActive),
+                                                name: NSWorkspace.sessionDidResignActiveNotification,
+                                                object: nil)
+        workspaceNotificationCenter.addObserver(self,
+                                                selector: #selector(handleWillSleep),
+                                                name: NSWorkspace.willSleepNotification,
+                                                object: nil)
+        workspaceNotificationCenter.addObserver(self,
+                                                selector: #selector(handleScreensDidSleep),
+                                                name: NSWorkspace.screensDidSleepNotification,
+                                                object: nil)
+        workspaceNotificationCenter.addObserver(self,
+                                                selector: #selector(handleWillPowerOff),
+                                                name: NSWorkspace.willPowerOffNotification,
+                                                object: nil)
+    }
+
+    @objc private func handleSessionDidResignActive(_ notification: Notification) {
+        stopEngineForSystemEvent("session locked or switched")
+    }
+
+    @objc private func handleWillSleep(_ notification: Notification) {
+        stopEngineForSystemEvent("Mac is going to sleep")
+    }
+
+    @objc private func handleScreensDidSleep(_ notification: Notification) {
+        stopEngineForSystemEvent("display went to sleep")
+    }
+
+    @objc private func handleWillPowerOff(_ notification: Notification) {
+        stopEngineForSystemEvent("Mac is powering off")
+    }
+
+    private func stopEngineForSystemEvent(_ reason: String) {
+        let run = {
+            guard self.engine.isRunning else { return }
+            self.engine.stop()
+            self.startStopItem.title = "Start"
+            self.previewView.updateStatus("Stopped")
+            self.showWarning("Engine stopped automatically (\(reason)).")
+        }
+        if Thread.isMainThread {
+            run()
+        } else {
+            DispatchQueue.main.async { run() }
         }
     }
 

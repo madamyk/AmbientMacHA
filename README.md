@@ -16,6 +16,7 @@ All contributions are welcome
 - Live configuration updates via NDJSON stdin/stdout
 - Home Assistant light updates with backoff and state restore on stop
 - macOS menu bar app with sliders, display selection, and color preview
+- Auto-stop in the menu bar app when the Mac is locked, sleeping, or powering off
 
 ## Choose your mode
 
